@@ -1,0 +1,48 @@
+import { test, expect } from '@playwright/test'
+test('parallel tasks, restore, approval, simulated ticket and report', async ({ page, baseURL }) => {
+  const remote: string[] = []
+  page.on('request', (r) => {
+    if (
+      r.url().startsWith('http') &&
+      (new URL(r.url()).origin !== new URL(baseURL!).origin ||
+        new URL(r.url()).pathname.includes('/api/'))
+    )
+      remote.push(r.url())
+  })
+  await page.goto('./')
+  await expect(page.locator('.agentnode')).toHaveCount(7)
+  await page.getByRole('button', { name: '启动协同' }).click()
+  await expect(page.locator('.agentnode.active')).toHaveCount(2, { timeout: 5800 })
+  await expect(page.getByRole('button', { name: '审核方案' })).toBeVisible({ timeout: 14000 })
+  await page.reload()
+  await page.getByRole('button', { name: '审核方案' }).click()
+  await expect(page.getByLabel('核准补偿总额')).toHaveValue('62')
+  await page.getByLabel('核准补偿总额').fill('50')
+  await page.getByText('修改并批准').click()
+  await page.getByText('查看报告', { exact: true }).click({ timeout: 10000 })
+  await expect(page.locator('.reporthead')).toContainText('¥50')
+  await expect(page.locator('.reporthead')).toContainText('TK-')
+  await expect(page.locator('.sheet tbody tr')).toHaveCount(7)
+  const dl = page.waitForEvent('download')
+  await page.getByText('下载报告').click()
+  expect((await dl).suggestedFilename()).toContain('TK-')
+  await page.keyboard.press('Escape')
+  await page.getByText('全部日志').click()
+  await expect(page.locator('.sheet .logline').filter({ hasText: 'create_ticket' })).toHaveCount(1)
+  expect(remote).toEqual([])
+})
+test('mobile zone selection, rejection, retry and reset', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./')
+  await page.getByLabel('选择任务样例').click()
+  await page.getByText('海珠区 · 晚高峰').click()
+  await page.getByText('启动协同', { exact: true }).click()
+  await page.getByText('审核方案', { exact: true }).click({ timeout: 13000 })
+  await page.getByText('驳回方案').click()
+  await expect(page.locator('.task-box')).toContainText('未创建工单')
+  await expect(page.getByText('重新发起', { exact: true })).toBeVisible()
+  await page.getByLabel('重置演示').click()
+  await page.getByText('确认重置').click()
+  await expect(page.getByLabel('调度指令')).toHaveValue(/天河/)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})

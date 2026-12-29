@@ -1,0 +1,5 @@
+# Copy outside the Git repository to ../apikey.txt, or set DEMO_CONFIG to a private file.
+base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+api-key:
+chat-path: /chat/completions
+model-name: qwen4-35b-a3b
